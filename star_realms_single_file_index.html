@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Star Realms — HP Tracker</title>
+  <style>
+    :root{
+      --c-emerald:#10b981; --c-red:#ef4444; --c-blue:#38bdf8; --c-yellow:#fbbf24; --c-violet:#8b5cf6;
+      --bg:#000; --panel:#0b0f19; --panel-b:#1f2937; --text:#fff; --muted:#94a3b8;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+    .container{max-width:1100px;margin:0 auto;padding:24px}
+    .toolbar{display:flex;gap:12px;align-items:end;justify-content:space-between;margin-bottom:18px}
+    .title{font-size:28px;font-weight:800;margin:0}
+    .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:0;border-radius:10px;cursor:pointer;color:#fff;font-weight:700}
+    .btn-sky{background:#0ea5e9} .btn-sky:hover{background:#0284c7}
+    .btn-green{background:#10b981} .btn-green:hover{background:#059669}
+    .btn-red{background:#ef4444} .btn-red:hover{background:#dc2626}
+    .btn-ghost{background:transparent;border:1px solid #334155;color:#cbd5e1}
+    .panel{background:var(--panel);border:1px solid var(--panel-b);border-radius:14px;padding:14px}
+    .grid{display:grid;gap:12px}
+    .g-6{grid-template-columns:repeat(6,minmax(0,1fr))}
+    @media (max-width:860px){ .g-6{grid-template-columns:repeat(2,minmax(0,1fr))} }
+    label{display:block;font-size:12px;color:#cbd5e1;margin:0 0 6px}
+    input,select{width:100%;background:#111827;color:#fff;border:1px solid #374151;border-radius:10px;padding:10px 12px}
+    input::placeholder{color:#9aa2b1}
+    .cards{display:grid;gap:16px}
+    @media (min-width:720px){ .cards{grid-template-columns:repeat(2,minmax(0,1fr))} }
+
+    /* ==== CARD ==== */
+    .card{position:relative;overflow:hidden;border:4px solid var(--c-emerald);border-radius:16px;background:#0b0f19;transition:filter .25s ease, opacity .25s ease}
+    .card.dead{filter:grayscale(100%);opacity:.55}
+    .card::before{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,var(--card-color,rgba(16,185,129,.65)),transparent 70%);opacity:.22;pointer-events:none}
+    .card::after{content:"";position:absolute;inset:0;background:url('starrealms-logo.png') center/320px no-repeat;opacity:.08;pointer-events:none}
+    .planet{position:absolute;border-radius:9999px;filter:blur(28px);opacity:.15;background:#cbd5e1}
+    .planet.p1{width:120px;height:120px;top:18px;left:14px}
+    .planet.p2{width:160px;height:160px;bottom:12px;right:20px}
+    .card-body{position:relative;padding:16px}
+    .card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+    .name{font-weight:800;font-size:18px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+    .close{background:transparent;border:0;color:#cbd5e1;cursor:pointer;font-size:22px;line-height:1}
+
+    /* life bar */
+    .lifebar{position:relative;height:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);border-radius:9999px;overflow:hidden}
+    .life-fill{height:100%;opacity:.45;background:var(--life-fill,#10b981);width:0}
+    .life-grad{position:absolute;inset:0;opacity:.25;background:linear-gradient(90deg,var(--life-fill,#10b981),transparent)}
+    .hp{margin:10px 0 6px;font-weight:900;font-size:28px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+    .pulse{animation:pulse .45s ease-in-out}
+    @keyframes pulse{0%{opacity:1}50%{opacity:.5}100%{opacity:1}}
+
+    /* fields */
+    .row2{display:grid;gap:10px}
+    @media (min-width:620px){ .row2{grid-template-columns:repeat(2,minmax(0,1fr))} }
+    .field{display:flex;gap:8px}
+    .field input{flex:1}
+    .muted{color:#94a3b8;font-weight:600}
+
+    /* log */
+    .log{margin-top:16px}
+    .log h4{margin:0 0 10px}
+    .log ul{list-style:none;margin:0;padding:0}
+    .log li{padding:8px 10px;border-radius:10px;background:#0b0f19;border:1px solid #1f2937;margin-bottom:8px}
+    .v-red{color:#ef4444} .v-green{color:#10b981}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="toolbar">
+      <h1 class="title">⭐ Star Realms UI</h1>
+      <button id="btn-new" type="button" class="btn btn-sky">⟳ Начать новую игру</button>
+    </div>
+
+    <!-- Панель создания карточки -->
+    <div class="panel">
+      <div class="grid g-6">
+        <div style="grid-column:span 3">
+          <label>Имя игрока</label>
+          <input id="in-name" type="text" placeholder="Например: Дима">
+        </div>
+        <div>
+          <label>Базовые ХП</label>
+          <input id="in-base" type="number" value="50" min="1">
+        </div>
+        <div>
+          <label>Цвет карточки</label>
+          <select id="in-color">
+            <option value="emerald">Зелёный</option>
+            <option value="red">Красный</option>
+            <option value="blue">Синий</option>
+            <option value="yellow">Жёлтый</option>
+            <option value="violet">Фиолетовый</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:end">
+          <button id="btn-add" type="button" class="btn btn-green" style="width:100%">＋ Добавить игрока</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Сетка карточек -->
+    <div id="cards" class="cards" style="margin-top:16px"></div>
+
+    <!-- Лог -->
+    <div class="log panel">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <h4>📜 Лог действий</h4>
+        <button id="btn-clear-log" type="button" class="btn btn-ghost">Очистить лог</button>
+      </div>
+      <ul id="log"></ul>
+    </div>
+  </div>
+
+  <script>
+  (function(){
+    "use strict";
+
+    // ---- STATE ----
+    var LS_KEY = "sr-html-state-v4";
+    var state = load() || { players: [], log: [] };
+
+    function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
+    function load(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)); }catch(e){ return null; } }
+    function now(){ return new Date().toLocaleTimeString(); }
+
+    var COLORS = {
+      emerald:"#10b981", red:"#ef4444", blue:"#38bdf8", yellow:"#fbbf24", violet:"#8b5cf6"
+    };
+    function colorVar(c){ return COLORS[c] || COLORS.emerald; }
+    function hexA(hex, a){
+      var m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      var r = parseInt(m[1],16), g = parseInt(m[2],16), b = parseInt(m[3],16);
+      return "rgba("+r+","+g+","+b+","+a+")";
+    }
+    function borderStyle(c){ return "border-color:"+colorVar(c)+"; --card-color:"+hexA(colorVar(c),.65)+";"; }
+    function lifePct(hp, base){ return Math.max(0, Math.min(100, (hp/base)*100)); }
+
+    var $cards = document.getElementById("cards");
+    var $log = document.getElementById("log");
+
+    function render(){ renderCards(); renderLog(); }
+
+    function renderCards(){
+      if(state.players.length===0){
+        $cards.innerHTML = '<div class="panel muted">Пока нет карточек. Создайте первого игрока выше.</div>';
+        return;
+      }
+      $cards.innerHTML = state.players.map(function(p){
+        var allowOver = p.allowOverheal!==false;
+        var over = Math.max(0, p.hp - p.baseHp);
+        var hpText = p.hp + " / " + p.baseHp + (over>0 ? ' <span class="muted">(+ '+over+')</span>' : '');
+        var pct = lifePct(p.hp, p.baseHp);
+        var lifeFill = hexA(colorVar(p.color),.6);
+        var dead = !!p.dead || p.hp <= 0;
+
+        return (
+          '<div class="card'+(dead?' dead':'')+'" data-id="'+p.id+'" style="'+borderStyle(p.color)+'">'+
+            '<div class="planet p1"></div><div class="planet p2"></div>'+
+            '<div class="card-body">'+
+              '<div class="card-top">'+
+                '<div class="name">'+p.name+'</div>'+
+                '<button class="close js-remove" title="Удалить">×</button>'+
+              '</div>'+
+
+              '<div class="lifebar">'+
+                '<div class="life-grad" style="--life-fill:'+lifeFill+'"></div>'+
+                '<div class="life-fill" style="width:'+pct+'%; --life-fill:'+lifeFill+'"></div>'+
+              '</div>'+
+
+              '<div class="hp"><span class="hp-text">'+hpText+'</span></div>'+
+
+              '<div class="row2">'+
+                '<div class="field">'+
+                  '<input class="js-dmg" type="number" placeholder="например 5" '+(dead?'disabled':'')+'>'+
+                  '<button class="btn btn-red js-apply-dmg" type="button" '+(dead?'disabled':'')+'>− Применить</button>'+
+                '</div>'+
+                '<div class="field">'+
+                  '<input class="js-heal" type="number" placeholder="например 8" '+(dead?'disabled':'')+'>'+
+                  '<button class="btn btn-green js-apply-heal" type="button" '+(dead?'disabled':'')+'>+ Применить</button>'+
+                '</div>'+
+              '</div>'+
+
+              '<label style="display:inline-flex;gap:8px;align-items:center;margin-top:8px" class="muted">'+
+                '<input class="js-overheal" type="checkbox" '+(allowOver?'checked':'')+' '+(dead?'disabled':'')+'> Overheal'+
+              '</label>'+
+            '</div>'+
+          '</div>'
+        );
+      }).join("");
+    }
+
+    function renderLog(){
+      if(state.log.length===0){ $log.innerHTML=""; return; }
+      $log.innerHTML = state.log.map(function(e){
+        var sign = e.kind==="damage"?"-":"+";
+        var cls  = e.kind==="damage"?"v-red":"v-green";
+        var outline = "text-shadow:0 0 2px "+hexA(colorVar(e.color),.9)+",0 0 4px "+hexA(colorVar(e.color),.9)+",0 0 6px "+hexA(colorVar(e.color),.8);
+        return '<li><span class="muted">['+e.t+']</span> <b>'+e.name+
+               '</b> '+(e.kind==="damage"?"получил урон":"исцелился")+
+               ' <span class="'+cls+'" style="'+outline+'">'+sign+e.value+
+               '</span> <span class="muted">(HP: '+e.before+' → '+e.after+')</span></li>';
+      }).join("");
+    }
+
+    // ---- actions ----
+    function addPlayer(){
+      var name = document.getElementById("in-name").value.trim();
+      var base = Number(document.getElementById("in-base").value);
+      var color = document.getElementById("in-color").value;
+      if(!name || !Number.isFinite(base) || base<=0) return;
+
+      var p = { id: String(Date.now())+Math.random().toString(36).slice(2),
+                name:name, baseHp:base, hp:base, color:color, allowOverheal:true, overHeal:0, dead:false };
+      state.players.push(p);
+      state.log.unshift({ id: Date.now(), t: now(), kind:'system', name:name, value:0, before:base, after:base, color:color });
+      save(); render();
+      document.getElementById("in-name").value="";
+    }
+
+    function apply(pid, kind, val){
+      var n = Number(val); if(!Number.isFinite(n) || n<=0) return;
+      var idx = state.players.findIndex(function(x){return x.id===pid});
+      if(idx<0) return;
+      var p = state.players[idx]; if(p.dead){ return; } // заблокировано до ресета
+      var before = p.hp; var after = before;
+
+      if(kind==="damage"){ after = Math.max(0, before - n); p.hp = after; if(after<=0){ p.hp = 0; p.dead = true; } }
+      else {
+        after = before + n;
+        if(!p.allowOverheal) after = Math.min(p.baseHp, after);
+        var overBefore = Math.max(0, before - p.baseHp);
+        var overAfter  = Math.max(0, after  - p.baseHp);
+        p.overHeal = (p.overHeal||0) + Math.max(0, overAfter - overBefore);
+        p.hp = after;
+      }
+
+      state.log.unshift({ id: Date.now(), t: now(), kind:kind, name:p.name, value:n, before:before, after:after, color:p.color });
+      save(); render();
+
+      // flash HP (для живых)
+      if(!p.dead){
+        var card = document.querySelector('.card[data-id="'+pid+'"]');
+        if(card){
+          var hp = card.querySelector('.hp');
+          hp.classList.add('pulse');
+          hp.style.textShadow = (kind==="damage")
+            ? "0 0 10px "+hexA(COLORS.red,.8)+", 0 0 20px "+hexA(COLORS.red,.6)
+            : "0 0 10px "+hexA(COLORS.emerald,.8)+", 0 0 20px "+hexA(COLORS.emerald,.6);
+          setTimeout(function(){ hp.classList.remove('pulse'); hp.style.textShadow = "0 1px 2px rgba(0,0,0,.6)"; }, 450);
+        }
+      }
+    }
+
+    function removePlayer(pid){
+      var i = state.players.findIndex(function(p){return p.id===pid});
+      if(i>-1){
+        var name = state.players[i].name;
+        state.players.splice(i,1);
+        state.log.unshift({ id: Date.now(), t: now(), kind:'system', name:name, value:0, before:0, after:0, color:'emerald' });
+        save(); render();
+      }
+    }
+
+    function newGame(){
+      state.players = state.players.map(function(p){ p.hp = p.baseHp; p.overHeal=0; p.dead=false; return p; });
+      state.log = [];
+      save(); render();
+    }
+
+    // ---- hook UI ----
+    document.getElementById("btn-add").addEventListener("click", function(e){ e.preventDefault(); addPlayer(); });
+    document.getElementById("btn-new").addEventListener("click", function(e){ e.preventDefault(); newGame(); });
+    document.getElementById("btn-clear-log").addEventListener("click", function(e){ e.preventDefault(); state.log=[]; save(); renderLog(); });
+
+    // delegation for card actions
+    $cards.addEventListener("click", function(e){
+      var card = e.target.closest(".card"); if(!card) return;
+      var id = card.getAttribute("data-id");
+
+      if(e.target.classList.contains("js-remove")){ removePlayer(id); return; }
+      if(e.target.classList.contains("js-apply-dmg")){
+        var val = card.querySelector(".js-dmg").value; card.querySelector(".js-dmg").value="";
+        apply(id,"damage",val); return;
+      }
+      if(e.target.classList.contains("js-apply-heal")){
+        var val = card.querySelector(".js-heal").value; card.querySelector(".js-heal").value="";
+        apply(id,"heal",val); return;
+      }
+    });
+    $cards.addEventListener("change", function(e){
+      if(!e.target.classList.contains("js-overheal")) return;
+      var card = e.target.closest(".card"); var id = card.getAttribute("data-id");
+      var p = state.players.find(function(x){return x.id===id}); if(!p) return;
+      p.allowOverheal = e.target.checked; save();
+    });
+
+    render();
+  })();
+  </script>
+</body>
+</html>
